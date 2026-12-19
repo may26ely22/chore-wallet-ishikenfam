@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#e11d48" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="お手伝い財布" />
-  <title>お手伝いポイント＆ウォレット</title>
+  <meta name="apple-mobile-web-app-title" content="おてつだいさいふ" />
+  <title>おてつだいさいふ</title>
   <style>
     :root {
       --primary: #e11d48;
@@ -21,7 +21,7 @@
       --success: #059669;
       --danger: #dc2626;
     }
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, "Hiragino Sans", "Meiryo", sans-serif;
@@ -41,10 +41,12 @@
       font: inherit; cursor: pointer; border: 1px solid var(--border);
       background: var(--card); color: var(--text); border-radius: 10px; padding: 7px 12px; font-weight: 600;
     }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
     button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
     button.success { background: var(--success); border-color: var(--success); color: #fff; }
     button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
     button.ghost { background: transparent; }
+    button.mini { padding: 5px 8px; font-size: 12px; }
     .badge {
       display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700;
       padding: 3px 8px; border-radius: 999px; background: var(--primary-soft); color: var(--primary-dark);
@@ -55,6 +57,7 @@
     .badge.pending { background: #fef3c7; color: #b45309; }
     .badge.papa { background: #e0f2fe; color: #0369a1; }
     .badge.mama { background: #fce7f3; color: #be185d; }
+    .badge.other { background: #ede9fe; color: #6d28d9; }
     main { max-width: 780px; margin: 0 auto; padding: 14px; display: grid; gap: 14px; }
     .summary-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
     .summary-card { background: var(--card); border: 2px solid var(--border); border-radius: 14px; padding: 10px 12px; text-align: left; }
@@ -94,11 +97,12 @@
 <body>
   <header>
     <div class="header-left">
-      <button id="switchAccountBtn">👤 アカウント切替</button>
+      <button id="switchAccountBtn">👤 アカウント かえ</button>
       <span id="syncBadge" class="badge sync-off">ローカルのみ</span>
       <span id="parentBadge" class="badge parent" style="display:none;">親認証中</span>
     </div>
     <div class="header-right">
+      <button id="soundToggleBtn" class="ghost">🔊 おと1: チャリン</button>
       <button id="lockBtn" class="ghost" style="display:none;">🔓 ロック</button>
       <button id="parentModeBtn">🔒 親モード</button>
     </div>
@@ -108,13 +112,13 @@
     <section id="summaryBar" class="summary-bar" style="display:none;"></section>
     <section class="wallet-card">
       <div class="card-header">
-        <strong id="walletTitle">たけはる のウォレット</strong>
-        <span style="font-size:12px;opacity:0.9;">Android/iPhone自動同期</span>
+        <strong id="walletTitle">兄 の おさいふ</strong>
+        <span id="walletSyncNote" style="font-size:12px;opacity:0.9;">じどうどうき</span>
       </div>
       <div class="wallet-points"><span id="walletPoints">0</span> pt</div>
       <div class="wallet-meta">
-        <span>累計クリア: <strong id="walletCount">0</strong> 回</span>
-        <span>スクラッチ券: <strong id="walletTickets">0</strong> 枚</span>
+        <span><span id="walletCountLabel">やった回数</span>: <strong id="walletCount">0</strong> <span id="walletCountUnit">回</span></span>
+        <span><span id="walletTicketsLabel">スクラッチ券</span>: <strong id="walletTickets">0</strong> <span id="walletTicketsUnit">まい</span></span>
         <span id="walletNextTicket">あと 5 回で券1枚</span>
       </div>
     </section>
@@ -122,25 +126,41 @@
   </main>
 
   <nav class="bottom-nav">
-    <button data-tab="home" class="active">🏠<span>ホーム</span></button>
-    <button data-tab="chores">🧹<span>お手伝い</span></button>
-    <button data-tab="rewards">🎁<span>ご褒美</span></button>
-    <button data-tab="scratch">🎟️<span>スクラッチ</span></button>
-    <button data-tab="history">📜<span>履歴</span></button>
+    <button data-tab="home" class="active">🏠<span data-label="home">おうち</span></button>
+    <button data-tab="chores">🧹<span data-label="chores">おてつだい</span></button>
+    <button data-tab="rewards">🎁<span data-label="rewards">ごほうび</span></button>
+    <button data-tab="scratch">🎟️<span data-label="scratch">スクラッチ</span></button>
+    <button data-tab="history">📜<span data-label="history">りれき</span></button>
   </nav>
 
   <div id="modalBackdrop" class="modal-backdrop"><div id="modalBox" class="modal"></div></div>
   <div id="toast" class="toast"></div>
 
   <script>
-    // === 公開前にここを書き換える ===
     const SUPABASE_URL = "https://vkvcnxhzgwswodhvpvvp.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZrdmNueGh6Z3dzd29kaHZwdnZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2MzAwOTIsImV4cCI6MjExMzIwNjA5Mn0.gXe83KeYiJJ8ZdLFSbx-tLrT2dHsqrlQ-bgJtSskv3o";
-    const ROOM_ID = "hiokifam526";
 
-    const STORAGE_KEY = "choreWallet_sync_v1";
-    const GIVER_KEY = "choreWallet_lastGiver";
-    const PARENT_PIN = "0526";
+    const rawRoomParam = new URLSearchParams(window.location.search).get("room") || "";
+    const ROOM_ID = rawRoomParam.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40) || "ishiknfam";
+    const ROOM_SCOPE = `room_${ROOM_ID}`;
+
+    const STORAGE_KEY = `choreWallet_sync_v1_${ROOM_SCOPE}`;
+    const GIVER_KEY = `choreWallet_lastGiver_${ROOM_SCOPE}`;
+    const CUSTOM_GIVER_KEY = `choreWallet_customGiver_${ROOM_SCOPE}`;
+    const SOUND_MODE_KEY = `choreWallet_soundMode_${ROOM_SCOPE}`;
+    const DEFAULT_PARENT_PIN = "0000";
+
+    const SOUND_ORDER = ["chime", "fanfare", "off"];
+    const SOUND_LABELS_PARENT = {
+      chime: "🔊 音1: チャリン",
+      fanfare: "🎵 音2: ファンファーレ",
+      off: "🔇 オフ"
+    };
+    const SOUND_LABELS_CHILD = {
+      chime: "🔊 おと1: チャリン",
+      fanfare: "🎵 おと2: ファンファーレ",
+      off: "🔇 オフ"
+    };
 
     (function setupPwaMeta() {
       const svg = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#e11d48"/><text x="96" y="122" font-size="92" text-anchor="middle" fill="#fff">pt</text></svg>');
@@ -151,8 +171,8 @@
       document.head.appendChild(appleIcon);
 
       const manifest = {
-        name: "お手伝いポイント＆ウォレット",
-        short_name: "お手伝い財布",
+        name: "おてつだいさいふ",
+        short_name: "おてつだいさいふ",
         start_url: "./",
         display: "standalone",
         background_color: "#f8fafc",
@@ -174,18 +194,22 @@
       amber:   { label: "オレンジ系",   primary: "#d97706", soft: "#fef3c7", dark: "#92400e" }
     };
     const DEFAULT_DATA = {
+      parentPin: DEFAULT_PARENT_PIN,
       accounts: [
-        { id: "acc-take", name: "たけはる", pin: "0530", theme: "rose", points: 0, count: 0, tickets: 0, pendingApprovals: [], history: [] },
-        { id: "acc-chih", name: "ちはる", pin: "0627", theme: "sky",  points: 0, count: 0, tickets: 0, pendingApprovals: [], history: [] }
+        { id: "acc-ani",     name: "兄", pin: "1111", theme: "rose", points: 0, count: 0, tickets: 0, pendingApprovals: [], history: [] },
+        { id: "acc-otouto",  name: "弟", pin: "2222", theme: "sky",  points: 0, count: 0, tickets: 0, pendingApprovals: [], history: [] }
       ],
       chores: [
-        { id: "c1", title: "靴をそろえる", points: 20 },
-        { id: "c2", title: "お皿をさげる", points: 30 },
-        { id: "c3", title: "お風呂そうじ", points: 80 }
+        { id: "c1", title: "せんたく物お手伝い", points: 20 },
+        { id: "c2", title: "お風呂そうじ",       points: 30 },
+        { id: "c3", title: "シューズあらい",     points: 30 },
+        { id: "c4", title: "1日楽しくすごす",    points: 18 }
       ],
       rewards: [
-        { id: "r1", title: "お菓子を1つ選ぶ", cost: 100 },
-        { id: "r2", title: "ゲーム時間を+30分", cost: 250 }
+        { id: "r1", title: "ガチャガチャ１回券", cost: 200 },
+        { id: "r2", title: "おかし200円分券",    cost: 150 },
+        { id: "r3", title: "ジュース１本券",     cost: 100 },
+        { id: "r4", title: "ゲームができる券",   cost: 250 }
       ]
     };
 
@@ -194,19 +218,109 @@
     let currentTab = "home";
     let isParentAuthenticated = false;
     let lastGiver = localStorage.getItem(GIVER_KEY) || "papa";
+    if (!["papa", "mama", "custom"].includes(lastGiver)) lastGiver = "papa";
+    let lastCustomGiver = localStorage.getItem(CUSTOM_GIVER_KEY) || "";
+    let soundMode = localStorage.getItem(SOUND_MODE_KEY) || "chime";
+    if (!SOUND_ORDER.includes(soundMode)) soundMode = "chime";
     let supabaseClient = null;
     let isApplyingRemote = false;
+    let audioCtx = null;
+    let syncStatusKey = "local";
+
+    function getParentPin() {
+      return /^\d{4}$/.test(state.parentPin || "") ? state.parentPin : DEFAULT_PARENT_PIN;
+    }
+
+    function unlockAudio() {
+      if (soundMode === "off") return;
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+    function playPointSound(kind = "add") {
+      if (soundMode === "off") return;
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const preset = soundMode === "fanfare"
+        ? {
+            wave: "sine",
+            volume: 0.18,
+            step: 0.09,
+            duration: 0.36,
+            notes: kind === "scratch" ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : [587.33, 783.99, 1046.5]
+          }
+        : {
+            wave: "triangle",
+            volume: 0.16,
+            step: 0.08,
+            duration: 0.26,
+            notes: kind === "scratch" ? [523.25, 659.25, 783.99, 1046.5] : [880, 1174.66]
+          };
+      preset.notes.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = preset.wave;
+        osc.frequency.setValueAtTime(freq, now + i * preset.step);
+        gain.gain.setValueAtTime(0.001, now + i * preset.step);
+        gain.gain.exponentialRampToValueAtTime(preset.volume, now + i * preset.step + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * preset.step + preset.duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + i * preset.step);
+        osc.stop(now + i * preset.step + preset.duration + 0.02);
+      });
+    }
+    document.addEventListener("pointerdown", unlockAudio, { passive: true });
+
+    function sumPoints(data) {
+      return (data?.accounts || []).reduce((s, a) => s + (Number(a.points) || 0), 0);
+    }
+
+    function setSyncBadge(key) {
+      syncStatusKey = key;
+      const badge = document.getElementById("syncBadge");
+      const labels = isParentAuthenticated
+        ? { local: "ローカルのみ", error: "同期エラー", fail: "送信失敗", ok: "クラウド同期中" }
+        : { local: "ローカルのみ", error: "同期エラー", fail: "そうしん しっぱい", ok: "同期中" };
+      badge.textContent = labels[key] || labels.local;
+      badge.className = key === "ok" ? "badge sync-ok" : "badge sync-off";
+    }
 
     function loadLocal() {
       try {
         const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
-        if (raw && Array.isArray(raw.accounts) && raw.accounts.length) return raw;
+        if (raw && Array.isArray(raw.accounts) && raw.accounts.length) {
+          if (!/^\d{4}$/.test(raw.parentPin || "")) raw.parentPin = DEFAULT_PARENT_PIN;
+          return raw;
+        }
       } catch (_) {}
       return structuredClone(DEFAULT_DATA);
     }
     function saveState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       if (!isApplyingRemote) pushCloud();
+    }
+
+    function applyRemoteState(next, notify = false) {
+      if (!next?.accounts?.length) return;
+      const prevTotal = sumPoints(state);
+      const nextTotal = sumPoints(next);
+      isApplyingRemote = true;
+      state = next;
+      if (!/^\d{4}$/.test(state.parentPin || "")) state.parentPin = DEFAULT_PARENT_PIN;
+      if (!state.accounts.some(a => a.id === currentAccountId)) {
+        currentAccountId = state.accounts[0].id;
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      isApplyingRemote = false;
+      renderAll();
+      if (nextTotal > prevTotal) playPointSound("add");
+      if (notify) toast(isParentAuthenticated ? "他の端末の変更を同期しました" : "あたらしい じょうほうに なったよ");
     }
 
     async function pullCloud() {
@@ -217,21 +331,12 @@
         .eq("room_id", ROOM_ID)
         .maybeSingle();
       if (error || !data?.payload?.accounts?.length) return;
-      isApplyingRemote = true;
-      state = data.payload;
-      if (!state.accounts.some(a => a.id === currentAccountId)) {
-        currentAccountId = state.accounts[0].id;
-      }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      isApplyingRemote = false;
-      renderAll();
+      applyRemoteState(data.payload, false);
     }
 
     async function initCloud() {
-      const badge = document.getElementById("syncBadge");
       if (!SUPABASE_URL.startsWith("https://") || SUPABASE_URL.includes("ここに") || !SUPABASE_ANON_KEY || SUPABASE_ANON_KEY.includes("ここに") || !window.supabase) {
-        badge.textContent = "ローカルのみ";
-        badge.className = "badge sync-off";
+        setSyncBadge("local");
         return;
       }
       supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -242,12 +347,11 @@
         .maybeSingle();
 
       if (error) {
-        badge.textContent = "同期エラー";
-        badge.className = "badge sync-off";
+        setSyncBadge("error");
         return;
       }
       if (data?.payload?.accounts?.length) {
-        await pullCloud();
+        applyRemoteState(data.payload, false);
       } else {
         await pushCloud();
       }
@@ -260,23 +364,10 @@
           table: "chore_wallets",
           filter: `room_id=eq.${ROOM_ID}`
         }, (payload) => {
-          const next = payload.new?.payload;
-          if (!next?.accounts?.length) return;
-          isApplyingRemote = true;
-          state = next;
-          if (!state.accounts.some(a => a.id === currentAccountId)) {
-            currentAccountId = state.accounts[0].id;
-          }
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          isApplyingRemote = false;
-          renderAll();
-          toast("他の端末の変更を同期しました");
+          applyRemoteState(payload.new?.payload, true);
         })
         .subscribe((status) => {
-          if (status === "SUBSCRIBED") {
-            badge.textContent = "クラウド同期中";
-            badge.className = "badge sync-ok";
-          }
+          if (status === "SUBSCRIBED") setSyncBadge("ok");
         });
 
       document.addEventListener("visibilitychange", () => {
@@ -289,14 +380,7 @@
       const { error } = await supabaseClient
         .from("chore_wallets")
         .upsert({ room_id: ROOM_ID, payload: state, updated_at: new Date().toISOString() }, { onConflict: "room_id" });
-      const badge = document.getElementById("syncBadge");
-      if (error) {
-        badge.textContent = "送信失敗";
-        badge.className = "badge sync-off";
-      } else {
-        badge.textContent = "クラウド同期中";
-        badge.className = "badge sync-ok";
-      }
+      setSyncBadge(error ? "fail" : "ok");
     }
 
     function getAccount() { return state.accounts.find(a => a.id === currentAccountId) || state.accounts[0]; }
@@ -316,105 +400,199 @@
     function addHistory(acc, title, delta, extra = {}) {
       acc.history.unshift({ id: "h-" + Date.now() + "-" + Math.random().toString(36).slice(2,6), time: new Date().toLocaleString("ja-JP", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" }), title, delta, ...extra });
     }
+    function formatChildHistoryTitle(title) {
+      return String(title || "")
+        .replace(/^承認:/, "ごうかく:")
+        .replace(/^却下:/, "みおくり:")
+        .replace(/^ご褒美交換:/, "ごほうび こうかん:")
+        .replace(/^スクラッチ当たり/, "スクラッチ あたり")
+        .replace(/おやちょうせい/g, "おやから");
+    }
+    function formatChildHistoryNote(note) {
+      return String(note || "")
+        .replace(/スクラッチ券/g, "スクラッチけん")
+        .replace(/ポイント反映なし/g, "ポイント なし");
+    }
     function pendingLabel(status) {
       if (isParentAuthenticated) return status === "pending" ? "承認待ち" : status === "approved" ? "承認済み" : "却下";
-      return status === "pending" ? "しょうにんまち" : status === "approved" ? "しょうにんずみ" : "みおくり";
+      return status === "pending" ? "ごうかくまち" : status === "approved" ? "ごうかく" : "みおくり";
+    }
+    function renderNavLabels() {
+      const map = isParentAuthenticated
+        ? { home: "ホーム", chores: "お手伝い", rewards: "ご褒美", scratch: "スクラッチ", history: "履歴" }
+        : { home: "おうち", chores: "おてつだい", rewards: "ごほうび", scratch: "スクラッチ", history: "りれき" };
+      document.querySelectorAll(".bottom-nav button").forEach(b => {
+        const key = b.dataset.tab;
+        const span = b.querySelector("span");
+        if (span && map[key]) span.textContent = map[key];
+        b.classList.toggle("active", key === currentTab);
+      });
     }
     function renderHeaderAndWallet() {
       applyTheme();
       const acc = getAccount(); currentAccountId = acc.id;
-      document.getElementById("switchAccountBtn").textContent = `👤 ${acc.name}`;
+      document.getElementById("switchAccountBtn").textContent = isParentAuthenticated ? `👤 ${acc.name}` : `👤 ${acc.name} をかえる`;
+      document.getElementById("soundToggleBtn").textContent = (isParentAuthenticated ? SOUND_LABELS_PARENT : SOUND_LABELS_CHILD)[soundMode];
       document.getElementById("parentBadge").style.display = isParentAuthenticated ? "inline-flex" : "none";
       document.getElementById("lockBtn").style.display = isParentAuthenticated ? "inline-flex" : "none";
       document.getElementById("parentModeBtn").textContent = isParentAuthenticated ? "⚙️ 親モード" : "🔒 親モード";
-      document.getElementById("walletTitle").textContent = `${acc.name} のウォレット`;
+      setSyncBadge(syncStatusKey);
+
+      document.getElementById("walletTitle").textContent = isParentAuthenticated ? `${acc.name} のウォレット` : `${acc.name} の おさいふ`;
+      document.getElementById("walletSyncNote").textContent = isParentAuthenticated ? "Android/iPhone自動同期" : "じどうどうき";
       document.getElementById("walletPoints").textContent = acc.points;
+      document.getElementById("walletCountLabel").textContent = isParentAuthenticated ? "累計クリア" : "やった回数";
+      document.getElementById("walletCountUnit").textContent = "回";
       document.getElementById("walletCount").textContent = acc.count;
+      document.getElementById("walletTicketsLabel").textContent = isParentAuthenticated ? "スクラッチ券" : "スクラッチけん";
+      document.getElementById("walletTicketsUnit").textContent = isParentAuthenticated ? "枚" : "まい";
       document.getElementById("walletTickets").textContent = acc.tickets;
       const rem = 5 - (acc.count % 5);
-      document.getElementById("walletNextTicket").textContent = `あと ${rem === 5 ? 5 : rem} 回で券1枚`;
+      const nextCount = rem === 5 ? 5 : rem;
+      document.getElementById("walletNextTicket").textContent = `あと ${nextCount} 回で券1枚`;
+
       const bar = document.getElementById("summaryBar");
       if (isParentAuthenticated) {
         bar.style.display = "grid";
-        bar.innerHTML = state.accounts.map(a => `
+        bar.innerHTML = state.accounts.map(a => {
+          const pendingCount = (a.pendingApprovals || []).filter(p => p.status === "pending").length;
+          return `
           <button class="summary-card ${a.id === acc.id ? "active" : ""}" onclick="selectAccountDirect('${a.id}')">
-            <div style="display:flex;justify-content:space-between;"><strong>${a.name}</strong>${a.pendingApprovals.length ? `<span class="badge pending">承認待ち ${a.pendingApprovals.length}</span>` : ""}</div>
+            <div style="display:flex;justify-content:space-between;"><strong>${a.name}</strong>${pendingCount ? `<span class="badge pending">承認待ち ${pendingCount}</span>` : ""}</div>
             <div style="font-size:20px;font-weight:800;margin-top:4px;">${a.points} pt</div>
-          </button>`).join("");
+          </button>`;
+        }).join("");
       } else bar.style.display = "none";
     }
     function selectAccountDirect(id) { if (!isParentAuthenticated) return; currentAccountId = id; renderAll(); }
     function renderApprovalsSection(acc) {
-      const list = acc.pendingApprovals || [];
-      const title = isParentAuthenticated ? "承認待ち一覧" : "しょうにんまち一覧";
-      if (!list.length) return `<div class="card"><strong>${title}</strong><p class="muted" style="margin:0;">${isParentAuthenticated ? "承認待ちはありません。" : "いまは しょうにんまち はありません。"}</p></div>`;
+      const list = (acc.pendingApprovals || []).filter(item => item.status === "pending");
+      const title = isParentAuthenticated ? "承認待ち一覧" : "ごうかくまち いちらん";
+      if (!list.length) {
+        const empty = isParentAuthenticated ? "承認待ちはありません。" : "いまは ごうかくまち は ないよ。";
+        return `<div class="card"><strong>${title}</strong><p class="muted" style="margin:0;">${empty}</p></div>`;
+      }
       return `<div class="card"><strong>${title}</strong>${list.map(item => `
         <div class="list-item">
-          <div><strong>${item.title}</strong> <span class="badge">+${item.points} pt</span><div class="muted">${item.time} ・ ${pendingLabel(item.status)}${item.reason ? `（理由: ${item.reason}）` : ""}</div></div>
-          <div class="actions">${isParentAuthenticated && item.status === "pending" ? `<button class="success" onclick="approveItem('${acc.id}','${item.id}')">承認</button><button class="danger" onclick="rejectItem('${acc.id}','${item.id}')">承認しない</button>` : `<span class="badge pending">${pendingLabel(item.status)}</span>`}</div>
+          <div><strong>${item.title}</strong> <span class="badge">+${item.points} pt</span><div class="muted">${item.time} ・ ${pendingLabel(item.status)}${item.reason ? `（${isParentAuthenticated ? "理由" : "りゆう"}: ${item.reason}）` : ""}</div></div>
+          <div class="actions">${isParentAuthenticated ? `<button class="success" onclick="approveItem('${acc.id}','${item.id}')">承認</button><button class="danger" onclick="rejectItem('${acc.id}','${item.id}')">承認しない</button>` : `<span class="badge pending">${pendingLabel(item.status)}</span>`}</div>
         </div>`).join("")}</div>`;
     }
     function renderTab() {
       const acc = getAccount(), el = document.getElementById("tabContent");
+      const emptyHist = isParentAuthenticated ? "履歴なし" : "まだ ないよ";
       if (currentTab === "home") {
-        el.innerHTML = `${renderApprovalsSection(acc)}<div class="card"><strong>最近の履歴</strong>${acc.history.slice(0,5).map(renderHistoryRow).join("") || `<p class="muted" style="margin:0;">履歴なし</p>`}</div>`;
+        el.innerHTML = `${renderApprovalsSection(acc)}<div class="card"><strong>${isParentAuthenticated ? "最近の履歴" : "さいきんの りれき"}</strong>${acc.history.slice(0,5).map((h,i) => renderHistoryRow(acc, h, i)).join("") || `<p class="muted" style="margin:0;">${emptyHist}</p>`}</div>`;
       } else if (currentTab === "chores") {
-        el.innerHTML = `${renderApprovalsSection(acc)}<div class="card"><div class="card-header"><strong>お手伝い一覧</strong>${isParentAuthenticated ? `<button class="primary" onclick="openChoreModal()">＋ 追加</button>` : ""}</div>${state.chores.map(c => {
+        el.innerHTML = `${renderApprovalsSection(acc)}<div class="card"><div class="card-header"><strong>${isParentAuthenticated ? "お手伝い一覧" : "おてつだい いちらん"}</strong>${isParentAuthenticated ? `<button class="primary" onclick="openChoreModal()">＋ 追加</button>` : ""}</div>${state.chores.map((c, idx) => {
           const waiting = acc.pendingApprovals.some(p => p.choreId === c.id && p.status === "pending");
-          return `<div class="list-item"><div><strong>${c.title}</strong><div class="muted">+${c.points} pt</div></div><div class="actions">${waiting ? `<button disabled>${isParentAuthenticated ? "承認待ち中" : "しょうにんまち中"}</button>` : `<button class="primary" onclick="submitChore('${c.id}')">完了 (+${c.points}pt)</button>`}${isParentAuthenticated ? `<button onclick="openChoreModal('${c.id}')">編集</button><button class="danger" onclick="deleteChore('${c.id}')">削除</button>` : ""}</div></div>`;
+          const waitText = isParentAuthenticated ? "承認待ち中" : "ごうかくまち ちゅう";
+          const doneText = isParentAuthenticated ? `完了 (+${c.points}pt)` : `できた (+${c.points}pt)`;
+          return `<div class="list-item"><div><strong>${c.title}</strong><div class="muted">+${c.points} pt</div></div><div class="actions">${waiting ? `<button disabled>${waitText}</button>` : `<button class="primary" onclick="submitChore('${c.id}')">${doneText}</button>`}${isParentAuthenticated ? `<button class="mini" ${idx===0?"disabled":""} onclick="moveListItem('chores',${idx},-1)">↑</button><button class="mini" ${idx===state.chores.length-1?"disabled":""} onclick="moveListItem('chores',${idx},1)">↓</button><button onclick="openChoreModal('${c.id}')">編集</button><button class="danger" onclick="deleteChore('${c.id}')">削除</button>` : ""}</div></div>`;
         }).join("")}</div>`;
       } else if (currentTab === "rewards") {
-        el.innerHTML = `<div class="card"><div class="card-header"><strong>ご褒美一覧</strong>${isParentAuthenticated ? `<button class="primary" onclick="openRewardModal()">＋ 追加</button>` : ""}</div>${state.rewards.map(r => `<div class="list-item"><div><strong>${r.title}</strong><div class="muted">${r.cost} pt</div></div><div class="actions"><button class="success" ${acc.points < r.cost ? "disabled" : ""} onclick="redeemReward('${r.id}')">交換する</button>${isParentAuthenticated ? `<button onclick="openRewardModal('${r.id}')">編集</button><button class="danger" onclick="deleteReward('${r.id}')">削除</button>` : ""}</div></div>`).join("")}</div>`;
+        el.innerHTML = `<div class="card"><div class="card-header"><strong>${isParentAuthenticated ? "ご褒美一覧" : "ごほうび いちらん"}</strong>${isParentAuthenticated ? `<button class="primary" onclick="openRewardModal()">＋ 追加</button>` : ""}</div>${state.rewards.map((r, idx) => `<div class="list-item"><div><strong>${r.title}</strong><div class="muted">${r.cost} pt</div></div><div class="actions"><button class="success" ${acc.points < r.cost ? "disabled" : ""} onclick="redeemReward('${r.id}')">${isParentAuthenticated ? "交換する" : "こうかんする"}</button>${isParentAuthenticated ? `<button class="mini" ${idx===0?"disabled":""} onclick="moveListItem('rewards',${idx},-1)">↑</button><button class="mini" ${idx===state.rewards.length-1?"disabled":""} onclick="moveListItem('rewards',${idx},1)">↓</button><button onclick="openRewardModal('${r.id}')">編集</button><button class="danger" onclick="deleteReward('${r.id}')">削除</button>` : ""}</div></div>`).join("")}</div>`;
       } else if (currentTab === "scratch") {
-        el.innerHTML = `<div class="card" style="justify-items:center;text-align:center;"><strong>スクラッチくじ</strong><p class="muted" style="margin:0;">所持チケット: <strong>${acc.tickets}</strong> 枚</p><canvas id="scratchCanvas" width="340" height="150"></canvas><button class="primary" ${acc.tickets <= 0 ? "disabled" : ""} onclick="startScratch()">削る</button><div id="scratchResult" class="muted"></div></div>`;
+        el.innerHTML = `<div class="card" style="justify-items:center;text-align:center;"><strong>スクラッチくじ</strong><p class="muted" style="margin:0;">${isParentAuthenticated ? "所持チケット" : "もっている けん"}: <strong>${acc.tickets}</strong> ${isParentAuthenticated ? "枚" : "まい"}</p><canvas id="scratchCanvas" width="340" height="150"></canvas><button class="primary" ${acc.tickets <= 0 ? "disabled" : ""} onclick="startScratch()">${isParentAuthenticated ? "削る" : "けずる"}</button><div id="scratchResult" class="muted"></div></div>`;
       } else {
-        el.innerHTML = `<div class="card"><div class="card-header"><strong>履歴（${acc.name}）</strong>${isParentAuthenticated ? `<button onclick="exportJson()">JSON書き出し</button>` : ""}</div>${acc.history.map(renderHistoryRow).join("") || `<p class="muted" style="margin:0;">履歴なし</p>`}</div>`;
+        el.innerHTML = `<div class="card"><div class="card-header"><strong>${isParentAuthenticated ? `履歴（${acc.name}）` : `${acc.name} の りれき`}</strong>${isParentAuthenticated ? `<button onclick="exportJson()">JSON書き出し</button>` : ""}</div>${acc.history.map((h,i) => renderHistoryRow(acc, h, i)).join("") || `<p class="muted" style="margin:0;">${emptyHist}</p>`}</div>`;
       }
     }
-    function renderHistoryRow(h) {
-      const g = h.giver === "papa" ? `<span class="badge papa">👨 パパから</span>` : h.giver === "mama" ? `<span class="badge mama">👩 ママから</span>` : "";
-      return `<div class="list-item"><div><strong>${h.title}</strong> ${g}<div class="muted">${h.time}${h.note ? ` ・ ${h.note}` : ""}</div></div><strong>${h.delta ? `${h.delta > 0 ? "+" : ""}${h.delta} pt` : ""}</strong></div>`;
+    function renderHistoryRow(acc, h, index) {
+      const title = isParentAuthenticated ? h.title : formatChildHistoryTitle(h.title);
+      const note = h.note ? (isParentAuthenticated ? h.note : formatChildHistoryNote(h.note)) : "";
+      let g = "";
+      if (h.giver === "papa") g = `<span class="badge papa">👨 パパから</span>`;
+      else if (h.giver === "mama") g = `<span class="badge mama">👩 ママから</span>`;
+      else if (h.giverName) g = `<span class="badge other">🎁 ${h.giverName}から</span>`;
+      const delBtn = isParentAuthenticated ? `<button class="mini danger" onclick="deleteHistoryItem('${acc.id}','${h.id}',${index})">削除</button>` : "";
+      return `<div class="list-item"><div><strong>${title}</strong> ${g}<div class="muted">${h.time}${note ? ` ・ ${note}` : ""}</div></div><div class="actions"><strong>${h.delta ? `${h.delta > 0 ? "+" : ""}${h.delta} pt` : ""}</strong>${delBtn}</div></div>`;
     }
-    function renderAll() { renderHeaderAndWallet(); renderTab(); document.querySelectorAll(".bottom-nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === currentTab)); }
+    function deleteHistoryItem(accId, histId, fallbackIndex) {
+      if (!isParentAuthenticated) return;
+      if (!confirm("この履歴を削除しますか？（ポイント残高は変わりません）")) return;
+      const acc = state.accounts.find(a => a.id === accId);
+      if (!acc) return;
+      const idx = acc.history.findIndex(h => h.id === histId);
+      if (idx >= 0) acc.history.splice(idx, 1);
+      else if (fallbackIndex >= 0 && fallbackIndex < acc.history.length) acc.history.splice(fallbackIndex, 1);
+      saveState(); renderAll(); toast("履歴を削除しました");
+    }
+    function moveListItem(listKey, index, delta) {
+      if (!isParentAuthenticated) return;
+      const list = state[listKey];
+      if (!Array.isArray(list)) return;
+      const target = index + delta;
+      if (target < 0 || target >= list.length) return;
+      const [item] = list.splice(index, 1);
+      list.splice(target, 0, item);
+      saveState(); renderTab();
+    }
+    function renderAll() { renderHeaderAndWallet(); renderTab(); renderNavLabels(); }
     function submitChore(choreId) {
       const acc = getAccount(), c = state.chores.find(x => x.id === choreId);
       if (!c || acc.pendingApprovals.some(p => p.choreId === choreId && p.status === "pending")) return;
       acc.pendingApprovals.unshift({ id: "p-" + Date.now(), choreId: c.id, title: c.title, points: c.points, status: "pending", time: new Date().toLocaleString("ja-JP", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" }) });
-      saveState(); renderAll(); toast(isParentAuthenticated ? "承認待ちに追加しました" : "しょうにんまち にだしました！");
+      saveState(); renderAll(); toast(isParentAuthenticated ? "承認待ちに追加しました" : "ごうかくまち に だしたよ！");
     }
     function approveItem(accId, itemId) {
       if (!isParentAuthenticated) return;
-      const acc = state.accounts.find(a => a.id === accId), item = acc?.pendingApprovals.find(p => p.id === itemId);
-      if (!item || item.status !== "pending") return;
-      item.status = "approved";
+      const acc = state.accounts.find(a => a.id === accId);
+      const idx = acc?.pendingApprovals.findIndex(p => p.id === itemId);
+      if (idx === undefined || idx < 0) return;
+      const item = acc.pendingApprovals[idx];
+      if (item.status !== "pending") return;
+
       const prev = Math.floor(acc.count / 5);
       acc.points += item.points; acc.count += 1;
       const gain = Math.max(0, Math.floor(acc.count / 5) - prev);
       acc.tickets += gain;
-      addHistory(acc, `承認: ${item.title}`, item.points, { note: gain ? `スクラッチ券+${gain}` : "" });
-      saveState(); renderAll(); toast("承認しました");
+      addHistory(acc, `ごうかく: ${item.title}`, item.points, { note: gain ? `スクラッチけん+${gain}` : "" });
+      acc.pendingApprovals.splice(idx, 1);
+
+      saveState(); renderAll(); playPointSound("add"); toast("承認しました");
     }
     function rejectItem(accId, itemId) {
       if (!isParentAuthenticated) return;
-      const acc = state.accounts.find(a => a.id === accId), item = acc?.pendingApprovals.find(p => p.id === itemId);
-      if (!item || item.status !== "pending") return;
+      const acc = state.accounts.find(a => a.id === accId);
+      const idx = acc?.pendingApprovals.findIndex(p => p.id === itemId);
+      if (idx === undefined || idx < 0) return;
+      const item = acc.pendingApprovals[idx];
+      if (item.status !== "pending") return;
+
       const reason = prompt("承認しない理由（任意）", "") || "";
-      item.status = "rejected"; item.reason = reason;
-      addHistory(acc, `却下: ${item.title}`, 0, { note: reason || "ポイント反映なし" });
+      addHistory(acc, `みおくり: ${item.title}`, 0, { note: reason || "ポイント なし" });
+      acc.pendingApprovals.splice(idx, 1);
+
       saveState(); renderAll(); toast("却下しました");
     }
     function redeemReward(id) {
       const acc = getAccount(), r = state.rewards.find(x => x.id === id);
       if (!r || acc.points < r.cost) return;
-      acc.points -= r.cost; addHistory(acc, `ご褒美交換: ${r.title}`, -r.cost);
-      saveState(); renderAll(); toast("交換しました");
+      acc.points -= r.cost; addHistory(acc, `ごほうび こうかん: ${r.title}`, -r.cost);
+      saveState(); renderAll(); toast(isParentAuthenticated ? "交換しました" : "こうかん したよ！");
     }
     function startScratch() {
       const acc = getAccount(); if (acc.tickets <= 0) return;
       acc.tickets -= 1;
-      const prize = [10,20,50,100][Math.floor(Math.random()*4)];
-      acc.points += prize; addHistory(acc, "スクラッチ当たり", prize);
-      saveState(); renderHeaderAndWallet();
+      const table = [
+        { prize: 10,  weight: 15 },
+        { prize: 20,  weight: 40 },
+        { prize: 50,  weight: 35 },
+        { prize: 100, weight: 10 }
+      ];
+      const total = table.reduce((sum, item) => sum + item.weight, 0);
+      let r = Math.random() * total;
+      let prize = table[0].prize;
+      for (const item of table) {
+        r -= item.weight;
+        if (r <= 0) {
+          prize = item.prize;
+          break;
+        }
+      }
+      acc.points += prize; addHistory(acc, "スクラッチ あたり", prize);
+      saveState(); renderHeaderAndWallet(); playPointSound("scratch");
       const canvas = document.getElementById("scratchCanvas"), ctx = canvas.getContext("2d");
       ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = "#cbd5e1"; ctx.fillRect(0,0,canvas.width,canvas.height);
       ctx.fillStyle = "#334155"; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center"; ctx.fillText("こすってね！", canvas.width/2, canvas.height/2+7);
@@ -424,7 +602,7 @@
         const cx = e.touches ? e.touches[0].clientX : e.clientX, cy = e.touches ? e.touches[0].clientY : e.clientY;
         ctx.globalCompositeOperation = "destination-out"; ctx.beginPath();
         ctx.arc((cx-rect.left)*(canvas.width/rect.width), (cy-rect.top)*(canvas.height/rect.height), 22, 0, Math.PI*2); ctx.fill();
-        if (!revealed) { revealed = true; document.getElementById("scratchResult").innerHTML = `🎉 <strong>+${prize} pt</strong> 当たり！`; }
+        if (!revealed) { revealed = true; document.getElementById("scratchResult").innerHTML = `🎉 <strong>+${prize} pt</strong> あたり！`; }
       };
       canvas.onpointerdown = (e) => { drawing = true; at(e); };
       canvas.onpointermove = (e) => { if (drawing) at(e); };
@@ -436,18 +614,27 @@
     function openRewardModal(id=null) { if (!isParentAuthenticated) return; const it = id ? state.rewards.find(r=>r.id===id) : { title:"", cost:100 }; openModal(`<strong>${id?"編集":"追加"}</strong><input id="rewardTitle" value="${it.title}" placeholder="名前"/><input id="rewardCost" type="number" value="${it.cost}"/><div class="actions"><button class="primary" onclick="saveReward('${id||""}')">保存</button><button onclick="closeModal()">取消</button></div>`); }
     function saveReward(id) { if (!isParentAuthenticated) return; const t = document.getElementById("rewardTitle").value.trim(), c = parseInt(document.getElementById("rewardCost").value,10); if (!t || isNaN(c)) return; if (id) { const r=state.rewards.find(x=>x.id===id); if(r){r.title=t;r.cost=c;} } else state.rewards.push({id:"r-"+Date.now(),title:t,cost:c}); saveState(); closeModal(); renderTab(); }
     function deleteReward(id) { if (!isParentAuthenticated || !confirm("削除しますか？")) return; state.rewards = state.rewards.filter(r=>r.id!==id); saveState(); renderTab(); }
-    document.getElementById("switchAccountBtn").onclick = () => openModal(`<strong>アカウント切替</strong>${state.accounts.map(a=>`<div class="list-item"><strong>${a.name}</strong><button onclick="promptLogin('${a.id}')">ログイン</button></div>`).join("")}<button onclick="closeModal()">閉じる</button>`);
+    document.getElementById("switchAccountBtn").onclick = () => openModal(`<strong>${isParentAuthenticated ? "アカウント切替" : "アカウント を かえる"}</strong>${state.accounts.map(a=>`<div class="list-item"><strong>${a.name}</strong><button onclick="promptLogin('${a.id}')">ログイン</button></div>`).join("")}<button onclick="closeModal()">${isParentAuthenticated ? "閉じる" : "とじる"}</button>`);
     function promptLogin(id) {
       const a = state.accounts.find(x=>x.id===id); if (!a) return;
       if (isParentAuthenticated) { currentAccountId = a.id; closeModal(); renderAll(); return; }
-      const pin = prompt(`${a.name} のPIN`); if (pin === null) return;
+      const pin = prompt(`${a.name} の ピン`); if (pin === null) return;
       if (pin === a.pin) { currentAccountId = a.id; isParentAuthenticated = false; closeModal(); renderAll(); }
-      else if (pin === PARENT_PIN) { currentAccountId = a.id; isParentAuthenticated = true; closeModal(); renderAll(); }
-      else toast("PINが違います");
+      else if (pin === getParentPin()) { currentAccountId = a.id; isParentAuthenticated = true; closeModal(); renderAll(); }
+      else toast("ピン が ちがうよ");
     }
-    document.getElementById("lockBtn").onclick = () => { isParentAuthenticated = false; renderAll(); toast("ロックしました"); };
+    document.getElementById("soundToggleBtn").onclick = () => {
+      const nextIndex = (SOUND_ORDER.indexOf(soundMode) + 1) % SOUND_ORDER.length;
+      soundMode = SOUND_ORDER[nextIndex];
+      localStorage.setItem(SOUND_MODE_KEY, soundMode);
+      renderHeaderAndWallet();
+      if (soundMode !== "off") playPointSound("add");
+      const label = (isParentAuthenticated ? SOUND_LABELS_PARENT : SOUND_LABELS_CHILD)[soundMode];
+      toast(isParentAuthenticated ? `効果音: ${label}` : `おと: ${label}`);
+    };
+    document.getElementById("lockBtn").onclick = () => { isParentAuthenticated = false; renderAll(); toast("ロック したよ"); };
     document.getElementById("parentModeBtn").onclick = () => {
-      if (!isParentAuthenticated && prompt("親PIN（0526）") !== PARENT_PIN) return toast("PINが違います");
+      if (!isParentAuthenticated && prompt("4桁を入力してください！") !== getParentPin()) return toast("ピン が ちがうよ");
       isParentAuthenticated = true; openParentPanel();
     };
     function openParentPanel() {
@@ -458,9 +645,25 @@
           <div class="chip-group">
             <button class="chip ${lastGiver==="papa"?"selected":""}" onclick="setGiver('papa')">👨 パパから</button>
             <button class="chip ${lastGiver==="mama"?"selected":""}" onclick="setGiver('mama')">👩 ママから</button>
-            <button class="chip ${lastGiver==="none"?"selected":""}" onclick="setGiver('none')">🔒 指定なし</button>
+            <button class="chip ${lastGiver==="custom"?"selected":""}" onclick="setGiver('custom')">✍️ その他（入力）</button>
           </div>
-          <div class="actions"><button onclick="adjustPoints(50)">+50</button><button onclick="adjustPoints(100)">+100</button><button onclick="adjustPoints(-50)">-50</button></div>
+          ${lastGiver === "custom" ? `<input id="customGiverInput" type="text" value="${lastCustomGiver.replace(/"/g, "&quot;")}" placeholder="誰から？（例: おじいちゃん、おばあちゃん）" oninput="lastCustomGiver=this.value;localStorage.setItem('${CUSTOM_GIVER_KEY}',this.value)" />` : ""}
+          <div class="grid-2">
+            <input id="customPtInput" type="number" step="1" placeholder="ポイント数（例: 30, -20）" />
+            <input id="customReasonInput" type="text" placeholder="もらえた理由（例: テストがんばった）" />
+          </div>
+          <div class="actions">
+            <button class="primary" onclick="submitCustomPoints()">送る</button>
+            <button onclick="adjustPoints(50, document.getElementById('customReasonInput')?.value || '')">+50</button>
+            <button onclick="adjustPoints(100, document.getElementById('customReasonInput')?.value || '')">+100</button>
+            <button onclick="adjustPoints(-50, document.getElementById('customReasonInput')?.value || '')">-50</button>
+          </div>
+        </div>
+        <div class="card"><strong>親PIN変更（現在: ${getParentPin()}）</strong>
+          <div class="grid-2">
+            <input id="newParentPinInput" type="text" inputmode="numeric" maxlength="4" placeholder="新しい4桁の数字" />
+            <button class="primary" onclick="saveParentPin()">親PINを変更</button>
+          </div>
         </div>
         <div class="card"><strong>アカウント管理</strong>
           ${state.accounts.map((a,i)=>`<div class="list-item"><div class="grid-2" style="flex:1;"><input id="n-${i}" value="${a.name}"/><input id="p-${i}" value="${a.pin}" maxlength="4"/><select id="t-${i}">${Object.entries(THEMES).map(([k,v])=>`<option value="${k}" ${a.theme===k?"selected":""}>${v.label}</option>`).join("")}</select><button onclick="saveAcc(${i})">保存</button></div></div>`).join("")}
@@ -469,10 +672,56 @@
         <div class="card"><strong>バックアップ</strong><button onclick="exportJson()">JSON書き出し</button></div>
       `);
     }
+    function saveParentPin(){
+      const p = (document.getElementById("newParentPinInput")?.value || "").trim();
+      if (!/^\d{4}$/.test(p)) return toast("4桁の数字を入力してください");
+      state.parentPin = p;
+      saveState();
+      toast(`親PINを ${p} に変更しました`);
+      openParentPanel();
+    }
     function setGiver(g){ lastGiver=g; localStorage.setItem(GIVER_KEY,g); openParentPanel(); }
-    function adjustPoints(d){ const acc=getAccount(); acc.points+=d; addHistory(acc, lastGiver==="papa"?"パパから":lastGiver==="mama"?"ママから":"親調整", d, {giver:lastGiver}); saveState(); renderAll(); openParentPanel(); }
-    function saveAcc(i){ const n=document.getElementById(`n-${i}`).value.trim(), p=document.getElementById(`p-${i}`).value.trim(), t=document.getElementById(`t-${i}`).value; if(!n||!/^\d{4}$/.test(p)||p===PARENT_PIN) return toast("入力を確認してください"); state.accounts[i].name=n; state.accounts[i].pin=p; state.accounts[i].theme=t; saveState(); renderAll(); openParentPanel(); }
-    function addAcc(){ const n=document.getElementById("nn").value.trim(), p=document.getElementById("np").value.trim(); if(!n||!/^\d{4}$/.test(p)||p===PARENT_PIN) return toast("入力を確認してください"); state.accounts.push({id:"acc-"+Date.now(),name:n,pin:p,theme:"emerald",points:0,count:0,tickets:0,pendingApprovals:[],history:[]}); saveState(); renderAll(); openParentPanel(); }
+    function resolveGiverInfo(){
+      if (lastGiver === "papa") return { giver: "papa", giverName: "", base: "パパから" };
+      if (lastGiver === "mama") return { giver: "mama", giverName: "", base: "ママから" };
+      const raw = (document.getElementById("customGiverInput")?.value ?? lastCustomGiver ?? "").trim();
+      if (!raw) return null;
+      lastCustomGiver = raw;
+      localStorage.setItem(CUSTOM_GIVER_KEY, raw);
+      const label = raw.endsWith("から") ? raw : `${raw}から`;
+      return { giver: "custom", giverName: raw.replace(/から$/, ""), base: label };
+    }
+    function adjustPoints(d, reason = ""){
+      const info = resolveGiverInfo();
+      if (!info) return toast("「誰から」を入力してください");
+      const acc = getAccount();
+      const cleanReason = String(reason || "").trim();
+      const title = cleanReason ? `${info.base}（${cleanReason}）` : info.base;
+      acc.points += d;
+      addHistory(acc, title, d, { giver: info.giver, giverName: info.giverName });
+      saveState(); renderAll();
+      if (d > 0) playPointSound("add");
+      openParentPanel();
+    }
+    function submitCustomPoints(){
+      const rawPt = document.getElementById("customPtInput")?.value.trim();
+      const reason = document.getElementById("customReasonInput")?.value.trim() || "";
+      const d = parseInt(rawPt, 10);
+      if (!rawPt || isNaN(d) || d === 0) return toast("0以外のポイント数を入力してください");
+      adjustPoints(d, reason);
+    }
+    function saveAcc(i){
+      const n=document.getElementById(`n-${i}`).value.trim(), p=document.getElementById(`p-${i}`).value.trim(), t=document.getElementById(`t-${i}`).value;
+      if(!n||!/^\d{4}$/.test(p)||p===getParentPin()) return toast("入力を確認してください（親PINと同じ番号は使えません）");
+      state.accounts[i].name=n; state.accounts[i].pin=p; state.accounts[i].theme=t;
+      saveState(); renderAll(); openParentPanel();
+    }
+    function addAcc(){
+      const n=document.getElementById("nn").value.trim(), p=document.getElementById("np").value.trim();
+      if(!n||!/^\d{4}$/.test(p)||p===getParentPin()) return toast("入力を確認してください（親PINと同じ番号は使えません）");
+      state.accounts.push({id:"acc-"+Date.now(),name:n,pin:p,theme:"emerald",points:0,count:0,tickets:0,pendingApprovals:[],history:[]});
+      saveState(); renderAll(); openParentPanel();
+    }
     function exportJson(){ const b=new Blob([JSON.stringify(state,null,2)],{type:"application/json"}); const u=URL.createObjectURL(b); const a=document.createElement("a"); a.href=u; a.download="chore-wallet-backup.json"; a.click(); URL.revokeObjectURL(u); }
     document.querySelectorAll(".bottom-nav button").forEach(b=>b.onclick=()=>{ currentTab=b.dataset.tab; renderAll(); });
     document.getElementById("modalBackdrop").onclick=(e)=>{ if(e.target.id==="modalBackdrop") closeModal(); };
